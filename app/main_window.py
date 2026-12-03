@@ -42,8 +42,11 @@ FREQUENCIES = [
 
 SAMPLE_COUNTS = [
     100, 200, 500, 1_000, 2_000, 5_000, 10_000,
-    20_000, 50_000, 100_000,
+    20_000, 50_000, 100_000, 200_000, 500_000, 1_000_000,
 ]
+
+HIGH_FREQUENCY_THRESHOLD = 2_000_000
+MAX_SAMPLES_FOR_HIGH_FREQ = 10_000
 
 BUTTON_WIDTH = 107
 SELECTOR_WIDTH = BUTTON_WIDTH * 2 + 6
@@ -682,9 +685,9 @@ class MainWindow(QMainWindow):
 
     def _on_frequency_changed(self, _index):
         frequency = self.frequency_combo.currentData()
-        if frequency is not None and frequency >= 500_000:
+        if frequency is not None and frequency >= HIGH_FREQUENCY_THRESHOLD:
             allowed_samples = [
-                count for count in SAMPLE_COUNTS if count <= 10_000
+                count for count in SAMPLE_COUNTS if count <= MAX_SAMPLES_FOR_HIGH_FREQ
             ]
         else:
             allowed_samples = SAMPLE_COUNTS
@@ -1156,7 +1159,7 @@ class MainWindow(QMainWindow):
         frequency, target_samples = self._desired_config
         expected_type = (
             PacketType.SNAPSHOT_DATA
-            if frequency >= 500_000
+            if frequency >= HIGH_FREQUENCY_THRESHOLD
             else PacketType.STREAM_DATA
         )
         if packet.packet_type != expected_type:
