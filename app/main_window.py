@@ -31,6 +31,7 @@ from .capture_file import (
     save_capture,
 )
 from .protocol import Packet, PacketType, TriggerMode
+from .protocol_decoder_dialog import ProtocolDecoderDialog
 from .waveform import find_channel_edges, format_time
 
 
@@ -300,6 +301,7 @@ class MainWindow(QMainWindow):
         self.zoom_out_button.clicked.connect(lambda: self._zoom_x(1.4))
         self.fit_button.clicked.connect(self._fit_waveform)
         self.clear_button.clicked.connect(self._clear_dashboard)
+        self.decode_button.clicked.connect(self._open_protocol_decoder)
         self.cursor_button.toggled.connect(self._toggle_cursor)
         self.markers_button.toggled.connect(self._toggle_markers)
         self.marker_channel_combo.currentIndexChanged.connect(
@@ -491,9 +493,43 @@ class MainWindow(QMainWindow):
         row = QHBoxLayout()
         self.demo_button = QPushButton("Test waveform")
         self.demo_button.setFixedWidth(BUTTON_WIDTH)
-        row.addWidget(self.demo_button)
+        self.decode_button = QPushButton("Decode")
+        self.decode_button.setFixedWidth(BUTTON_WIDTH)
+        self.decode_button.setEnabled(False)
+        self.decode_button.setToolTip(
+            "Decode UART, I2C, SPI, or PWM from the current capture"
+        )
+
+        button_pair = QHBoxLayout()
+        button_pair.setSpacing(6)
+        button_pair.addWidget(self.demo_button)
+        button_pair.addWidget(self.decode_button)
+
+        row.addLayout(button_pair)
         row.addStretch(1)
         return row
+
+    def _open_protocol_decoder(self):
+        if (
+            self._capture_active
+            or not self._capture_samples
+            or self._capture_frequency_hz is None
+        ):
+            return
+
+        dialog = ProtocolDecoderDialog(
+            self._capture_samples,
+            self._capture_frequency_hz,
+            self,
+        )
+        dialog.exec()
+
+    def _update_decoder_availability(self):
+        self.decode_button.setEnabled(
+            bool(self._capture_samples)
+            and self._capture_frequency_hz is not None
+            and not self._capture_active
+        )
 
     def _make_marker_row(self):
         self.measurement_controls = QWidget()
@@ -1088,6 +1124,7 @@ class MainWindow(QMainWindow):
         self.time_axis.set_frequency(self._capture_frequency_hz)
         self._trigger_armed = False
         self._capture_active = True
+        self._update_decoder_availability()
         self._set_capture_controls_enabled(False)
         self.stop_button.setEnabled(True)
         self.progress.setValue(0)
@@ -1112,6 +1149,7 @@ class MainWindow(QMainWindow):
         self._capture_samples.clear()
         self._capture_frequency_hz = None
         self._capture_metadata_available = False
+        self._update_decoder_availability()
         self._trigger_sample_index = None
         self.trigger_line.setVisible(False)
         self._marker_edges_cache_key = None
@@ -1225,6 +1263,7 @@ class MainWindow(QMainWindow):
             self.cursor_button.setEnabled(has_samples)
             self.markers_button.setEnabled(has_samples)
             self.save_button.setEnabled(has_samples)
+            self._update_decoder_availability()
             prefix = (
                 "Stopped capture but sample count is inconsistent: "
                 if is_stopped
@@ -1274,6 +1313,7 @@ class MainWindow(QMainWindow):
             and self._desired_config is not None
             and self._configured_config == self._desired_config
         )
+        self._update_decoder_availability()
 
     def _fail_capture(self, message: str):
         self._capture_active = False
@@ -1284,6 +1324,7 @@ class MainWindow(QMainWindow):
         self.start_button.setEnabled(False)
         self._capture_metadata_available = False
         self.save_button.setEnabled(False)
+        self._update_decoder_availability()
         self.clear_button.setEnabled(bool(self._capture_samples))
         self.cursor_button.setEnabled(bool(self._capture_samples))
         self.markers_button.setEnabled(bool(self._capture_samples))
@@ -1456,6 +1497,7 @@ class MainWindow(QMainWindow):
 
         self._capture_samples = bytearray(capture.samples)
         self._capture_frequency_hz = capture.frequency_hz
+        self._update_decoder_availability()
         self._trigger_sample_index = None
         self.trigger_line.setVisible(False)
         self._marker_edges_cache_key = None
@@ -1595,6 +1637,7 @@ class MainWindow(QMainWindow):
         self._capture_samples = samples
         self._capture_frequency_hz = None
         self._capture_metadata_available = False
+        self._update_decoder_availability()
         self._marker_edges_cache_key = None
         self._set_waveform_navigation_enabled(True)
         self.time_axis.set_frequency(None)
@@ -1840,6 +1883,7 @@ class MainWindow(QMainWindow):
         self._capture_samples.clear()
         self._capture_frequency_hz = None
         self._capture_metadata_available = False
+        self._update_decoder_availability()
         self._marker_edges_cache_key = None
         self._set_waveform_navigation_enabled(False)
         self._clear_waveform()

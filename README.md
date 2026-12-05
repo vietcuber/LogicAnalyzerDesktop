@@ -3,8 +3,8 @@
 Ứng dụng Desktop Python để cấu hình capture, nhận và xem tín hiệu số 8 kênh từ
 firmware STM32 qua USB CDC. Ứng dụng hiện được phát triển cho STM32F103C8T6.
 
-> **Trạng thái:** Development build. Một số điều khiển như Stop, Trigger và
-> Protocol Decoder chưa được triển khai hoàn chỉnh; xem mục
+> **Trạng thái:** Development build. Một số điều khiển như Stop và Trigger
+> chưa được triển khai hoàn chỉnh; xem mục
 > [Giới hạn hiện tại](#giới-hạn-hiện-tại).
 
 ## Tính năng
@@ -19,6 +19,7 @@ firmware STM32 qua USB CDC. Ứng dụng hiện được phát triển cho STM32
   khoảng cách mẫu và khoảng thời gian.
 - Ẩn/hiện kênh, đổi tên, kéo thả sắp xếp thứ tự và chỉnh khoảng cách dọc.
 - Lưu và mở capture ở định dạng `.la`.
+- Giải mã UART, I2C, SPI và đo tần số/duty cycle PWM từ capture.
 - Tạo waveform mô phỏng bằng **Test waveform** để thử giao diện mà không cần
   kết nối thiết bị.
 
@@ -88,7 +89,16 @@ của firmware.
   Phần chọn kênh và kết quả đo chỉ hiện khi Markers bật.
 - **Channels:** Bỏ chọn để ẩn kênh; kéo giữ ở vùng tên kênh để đổi thứ tự; nhấp
   đúp tên để đổi tên.
+- **Decode:** Mở capture có tần số lấy mẫu để chọn UART, I2C, SPI hoặc PWM,
+  cấu hình các kênh/tham số và xem dữ liệu giải mã cùng vị trí sample/thời gian.
 - **Test waveform:** Hiển thị dữ liệu mô phỏng, không phải dữ liệu đo từ board.
+
+UART hỗ trợ 5–9 data bits, parity none/even/odd, 1–2 stop bits và mức idle
+high/low; tần số lấy mẫu cần tối thiểu gấp đôi baud rate. I2C hiển thị START,
+RESTART, STOP, địa chỉ 7-bit, hướng đọc/ghi, byte dữ liệu và ACK/NACK. SPI hỗ
+trợ mode 0–3, cấu hình độ dài word, thứ tự bit và cực tính CS; mỗi lần giải mã
+chọn một đường MOSI hoặc MISO. PWM báo cáo period, frequency, độ rộng xung và
+duty cycle cho mỗi chu kỳ đầy đủ.
 
 ## Giao tiếp firmware
 
@@ -142,9 +152,11 @@ số hành vi giao diện.
 
 - **Stop:** Nút hiện bị vô hiệu hóa; firmware chưa có lệnh Stop được hỗ trợ.
 - **Trigger:** Chưa có cấu hình trigger trước capture.
-- **Protocol Decoder:** Chưa có giải mã UART, I2C hoặc SPI.
-- **Đo tự động:** Marker hỗ trợ đo thủ công khoảng cách giữa hai cạnh; ứng dụng
-  chưa tự động báo cáo period, frequency, duty cycle hoặc pulse width.
+- **Protocol decoder:** Giải mã dựa trên sample số; chất lượng phụ thuộc vào
+  tần số lấy mẫu và cấu hình đúng các kênh/tham số. I2C hiện giải mã địa chỉ
+  7-bit; SPI giải mã một đường dữ liệu mỗi lần.
+- **Đo tự động tổng quát:** Ngoài các phép đo của decoder PWM, ứng dụng chưa
+  tự động đo period, frequency, duty cycle hoặc pulse width cho mọi kênh logic.
 - **Test waveform:** Chỉ tạo dữ liệu mô phỏng để kiểm tra giao diện.
 - **Điện áp đầu vào:** Ứng dụng không xác nhận mức điện áp an toàn. Không nối
   tín hiệu vượt giới hạn điện áp của MCU vào các chân STM32; việc bảo vệ đầu vào
@@ -158,6 +170,8 @@ app/
   main_window.py      Giao diện và luồng thao tác chính
   device_worker.py    Giao tiếp serial trong worker thread
   protocol.py         Packet parser và định nghĩa giao thức
+  decoder.py          Bộ giải mã UART, I2C, SPI và PWM
+  protocol_decoder_dialog.py  Cấu hình decoder và hiển thị kết quả
   capture_file.py     Đọc/ghi file .la
   waveform.py         Tiện ích xử lý waveform và cạnh
 tests/                Kiểm thử tự động

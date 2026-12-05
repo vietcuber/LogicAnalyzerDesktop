@@ -12,6 +12,7 @@ from PySide6.QtWidgets import QApplication
 from app.capture_file import load_capture, save_capture
 from app.main_window import BUTTON_WIDTH, MainWindow, SELECTOR_WIDTH
 from app.protocol import Packet, PacketType, TriggerMode
+from app.protocol_decoder_dialog import ProtocolDecoderDialog
 
 
 class MainWindowUiTests(unittest.TestCase):
@@ -60,6 +61,7 @@ class MainWindowUiTests(unittest.TestCase):
             self.window.cursor_button,
             self.window.markers_button,
             self.window.demo_button,
+            self.window.decode_button,
             self.window.save_button,
             self.window.open_button,
             self.window.info_button,
@@ -125,6 +127,38 @@ class MainWindowUiTests(unittest.TestCase):
         self.assertFalse(self.window.zoom_in_button.isEnabled())
         self.assertFalse(self.window.zoom_out_button.isEnabled())
         self.assertFalse(self.window.fit_button.isEnabled())
+
+    def test_protocol_decoder_requires_capture_with_sampling_metadata(self):
+        self.assertFalse(self.window.decode_button.isEnabled())
+
+        self.window._capture_samples = bytearray([0x00, 0xFF, 0x55])
+        self.window._update_decoder_availability()
+        self.assertFalse(self.window.decode_button.isEnabled())
+
+        self.window._capture_frequency_hz = 1_000_000
+        self.window._update_decoder_availability()
+        self.assertTrue(self.window.decode_button.isEnabled())
+
+        self.window._clear_dashboard()
+        self.assertFalse(self.window.decode_button.isEnabled())
+
+    def test_protocol_decoder_dialog_displays_pwm_measurements(self):
+        samples = bytearray([0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0])
+        dialog = ProtocolDecoderDialog(samples, 1_000, self.window)
+        dialog.protocol_combo.setCurrentIndex(3)
+        dialog.decode_button.click()
+
+        self.assertEqual(dialog.results_table.rowCount(), 1)
+        self.assertEqual(
+            dialog.results_table.item(0, 3).text(),
+            "166.667 Hz",
+        )
+        self.assertIn(
+            "active duty 33.33%",
+            dialog.results_table.item(0, 4).text(),
+        )
+        self.assertEqual(dialog.status_label.text(), "Decoded 1 events.")
+        dialog.close()
 
     def test_measurement_readouts_are_shown_only_when_enabled(self):
         self.assertTrue(self.window.measurement_controls.isHidden())
